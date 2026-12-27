@@ -19,6 +19,8 @@ Chọn **Sign in** ở góc trên bên phải rồi chọn **Register**. Tên đ
 
 Sau khi đăng nhập, game tự lưu xe, màu sơn, thiết bị, nâng cấp, scrap, số trận thắng chơi đơn, hợp đồng hằng ngày và cài đặt. Chấm xanh cạnh tên người chơi báo đã lưu. Chọn tên để xem trạng thái hoặc đăng xuất. Phiên đăng nhập có thời hạn 30 ngày. Hiện chưa có khôi phục mật khẩu bằng email.
 
+**1v1 record** hiển thị số trận thắng, hòa và thua trực tuyến. Máy chủ tự ghi kết quả cho từng tài khoản đã đăng nhập khi kết nối vào trận, kể cả khi đối thủ là khách. Hai cửa sổ dùng chung một tài khoản đấu với nhau sẽ không làm thay đổi thống kê. Kết quả 1v1 được lưu riêng với tiến độ chơi đơn.
+
 Tiến độ khách vẫn nằm trong trình duyệt. Đăng nhập hoặc đăng xuất sẽ bắt đầu lại lượt chơi hiện tại. Các trận đang diễn ra không được lưu để chơi tiếp. Nếu hai thiết bị cùng sửa một bản lưu, máy chủ từ chối bản cũ. **Reload server save** tải bản mới nhất và bỏ thay đổi chưa đồng bộ trên thiết bị đó.
 
 ## Chạy dự án
@@ -36,7 +38,7 @@ Dùng Node.js 22.13 trở lên hoặc 24 LTS. Trong thư mục chứa package.js
 
 ## Vận hành
 
-Dịch vụ Railway steel-raiders chạy một bản sao ở Singapore. Lệnh khởi động là `node server/index.cjs`, đường dẫn kiểm tra sức khỏe là `/healthz`. Mã nguồn nằm ở nhánh `main` của [lucdz/STEEL-RAIDERS](https://github.com/lucdz/STEEL-RAIDERS). Kiểm thử và đẩy commit lên GitHub trước khi triển khai.
+Dịch vụ Railway steel-raiders chạy một bản sao ở Singapore. Lệnh khởi động là `node server/index.cjs`, đường dẫn kiểm tra sức khỏe là `/healthz`. Railway đã kết nối với nhánh `main` của [lucdz/STEEL-RAIDERS](https://github.com/lucdz/STEEL-RAIDERS). Chạy `npm test` trước khi đẩy commit lên nhánh này vì mỗi lần cập nhật nhánh sẽ kích hoạt triển khai tự động.
 
 Khi chạy cục bộ, SQLite lưu vào `.data/players.sqlite`. Trên Railway, gắn ổ lưu trữ bền vững tại `/data` trước khi khởi động. Máy chủ sử dụng `RAILWAY_VOLUME_MOUNT_PATH` và từ chối khởi động trên Railway nếu thiếu ổ lưu trữ. Không đưa cơ sở dữ liệu, bản sao lưu hoặc tệp môi trường vào Git. Khi sao lưu SQLite đang chạy, dùng công cụ sao lưu có hỗ trợ WAL.
 

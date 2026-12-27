@@ -57,7 +57,7 @@ function createApp(options = {}) {
     res.writeHead(200,{'Content-Type':asset.mime,'Content-Length':data.length});
     res.end(req.method==='HEAD'?undefined:data);
   });
-  const arena=attachArena(server);
+  const arena=attachArena(server, accounts.arena);
   server.once('close', accounts.close);
   const close=()=>{arena.close();server.close();server.closeIdleConnections()};
   return {server,arena,close};

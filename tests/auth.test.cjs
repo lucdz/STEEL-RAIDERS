@@ -3,7 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
-const { once } = require('node:events');
+const { on, once } = require('node:events');
+const { WebSocket } = require('ws');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -62,7 +63,10 @@ async function harness(t) {
     return { status, data, setCookie, cookie: setCookie?.split(';')[0] };
   }
   const session = async cookie => (await request('session', 200, undefined, cookie)).data;
-  return { request, session, start, stop, dataDir };
+  const connect = cookie => new WebSocket(origin.replace('http:', 'ws:') + '/play', {
+    origin, headers: cookie ? { Cookie: cookie } : {}
+  });
+  return { request, session, start, stop, dataDir, connect };
 }
 
 test('guest import, upgrades and sessions survive restart and a fresh login', async t => {
@@ -89,7 +93,9 @@ test('guest import, upgrades and sessions survive restart and a fresh login', as
   assert.ok(!database.includes(account.cookie.split('=')[1]));
   await start();
   const restored = await session(account.cookie);
-  assert.deepEqual(restored, { user: account.data.user, progress, revision: data.revision });
+  assert.deepEqual(restored, {
+    user: account.data.user, progress, revision: data.revision, duel: { wins: 0, losses: 0, draws: 0 }
+  });
 
   const logout = await request('logout', 200, { username: player.username }, account.cookie);
   assert.match(logout.setCookie, /Max-Age=0/i);
@@ -153,5 +159,75 @@ test('login request limits apply before password hashing and leave guest play av
   const { request, session } = await harness(t);
   for (let i = 0; i < 12; i++) await request('login', 400, {});
   await request('login', 429, {});
+  assert.deepEqual(await session(), { user: null });
+});
+
+async function receive(ws, type) {
+  for await (const [raw] of on(ws, 'message', { signal: AbortSignal.timeout(3000) })) {
+    const packet = JSON.parse(raw);
+    assert.notEqual(packet.type, 'error', packet.message);
+    if (packet.type === type) return packet;
+  }
+}
+
+// Complete a private match over the real /play transport. The second player forfeits.
+async function duel(connect, hostCookie, peerCookie) {
+  const host = connect(hostCookie), peer = connect(peerCookie);
+  try {
+    await Promise.all([once(host, 'open'), once(peer, 'open')]);
+    const waiting = receive(host, 'waiting');
+    host.send(JSON.stringify({ type: 'create', username: 'Bravo', player: 2, wins: 999 }));
+    const { code } = await waiting;
+    const starts = Promise.all([receive(host, 'start'), receive(peer, 'start')]);
+    peer.send(JSON.stringify({ type: 'join', code, username: 'Alpha', player: 1, winner: 1 }));
+    const [left, right] = await starts;
+    assert.equal(left.slot, 0);
+    assert.equal(right.slot, 1);
+    const ended = receive(host, 'end');
+    const closed = Promise.all([once(host, 'close'), once(peer, 'close')]);
+    peer.close();
+    const result = await ended;
+    assert.equal(result.winner, 0);
+    assert.equal(result.reason, 'disconnect');
+    await closed;
+  } finally {
+    host.terminate();
+    peer.terminate();
+  }
+}
+
+test('verified duel results persist exactly once, independent of solo save revisions', async t => {
+  const { request, session, start, stop, connect } = await harness(t);
+  const fake = { wins: 999, losses: 0, draws: 999 };
+  const a = await request('register', 201, { ...credentials('Alpha'), duel: fake });
+  const b = await request('register', 201, credentials('Bravo'));
+  assert.deepEqual(a.data.duel, { wins: 0, losses: 0, draws: 0 });
+  await duel(connect, a.cookie, b.cookie);
+  const win = { wins: 1, losses: 0, draws: 0 };
+  const loss = { wins: 0, losses: 1, draws: 0 };
+  assert.deepEqual(await session(a.cookie), { ...a.data, duel: win });
+  assert.deepEqual(await session(b.cookie), { ...b.data, duel: loss });
+
+  const progress = guestSave();
+  await request('progress', 200, {
+    username: 'Alpha', revision: a.data.revision, duel: fake, progress: { ...progress, duel: fake }
+  }, a.cookie);
+  await stop();
+  await start();
+  assert.deepEqual(await session(a.cookie), { ...a.data, duel: win, progress, revision: a.data.revision + 1 });
+  assert.deepEqual(await session(b.cookie), { ...b.data, duel: loss });
+});
+
+test('self-play across devices is unscored and a guest can play a signed-in opponent', async t => {
+  const { request, session, connect } = await harness(t);
+  const player = credentials('Alpha');
+  const a = await request('register', 201, player);
+  const otherDevice = await request('login', 200, player);
+  await duel(connect, a.cookie, otherDevice.cookie);
+  assert.deepEqual(await session(a.cookie), a.data);
+  await duel(connect, undefined, a.cookie);
+  assert.deepEqual(await session(otherDevice.cookie), {
+    ...a.data, duel: { wins: 0, losses: 1, draws: 0 }
+  });
   assert.deepEqual(await session(), { user: null });
 });

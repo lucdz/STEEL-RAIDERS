@@ -38,7 +38,7 @@ function readInput(msg) {
   };
 }
 
-function attachArena(httpServer) {
+function attachArena(httpServer, accounts) {
   const sockets = new WebSocketServer({
     noServer: true, maxPayload: 1024, perMessageDeflate: false, clientTracking: false
   });
@@ -77,8 +77,10 @@ function attachArena(httpServer) {
   }
 
   function finish(game, winner, reason, events = []) {
-    if (!matches.delete(game)) return;
+    if (closed || !matches.delete(game)) return;
     game.state.winner = winner;
+    try { accounts?.recordDuel(game.players.map(p => p.playerId), winner); }
+    catch (err) { console.error('Failed to save duel result:', err.code || err.name); }
     const msg = { type: 'end', winner, reason, state: { ...game.state, events } };
     for (const p of game.players) {
       p.match = null;
@@ -152,9 +154,12 @@ function attachArena(httpServer) {
     fail(p, 'Choose a game mode first.');
   }
 
-  function connect(ws) {
+  function connect(ws, req) {
     const now = performance.now();
     const p = { ws, expires: now + 12_000, lastMessage: now, tokens: 48, pingAt: now + 10_000, alive: true };
+    // Resolve once from the upgrade request. No player identity travels in game packets.
+    try { p.playerId = accounts?.identify(req); }
+    catch (err) { console.error('Failed to identify duel player:', err.code || err.name); }
     peers.add(p);
     ws.on('message', (raw, binary) => message(p, raw, binary));
     ws.on('pong', () => { p.alive = true; });

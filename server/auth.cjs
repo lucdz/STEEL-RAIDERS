@@ -96,6 +96,10 @@ function openStore(dataDir) {
     '  digest TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,',
     '  expires INTEGER NOT NULL',
     ');',
+    'CREATE TABLE IF NOT EXISTS duel_stats (',
+    '  player INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,',
+    '  wins INTEGER NOT NULL, losses INTEGER NOT NULL, draws INTEGER NOT NULL',
+    ');',
     'CREATE INDEX IF NOT EXISTS by_expiry ON sessions(expires);',
     'CREATE INDEX IF NOT EXISTS by_player ON sessions(player, expires);'
   ].join('\n'));
@@ -149,12 +153,45 @@ function createAuth({ dataDir } = {}) {
   const trim = db.prepare('DELETE FROM sessions WHERE digest IN (SELECT digest FROM sessions WHERE player = ? ORDER BY expires DESC, rowid DESC LIMIT -1 OFFSET 10)');
   const findSession = db.prepare('SELECT id, username, revision, progress FROM players JOIN sessions ON player = id WHERE digest = ? AND expires > ?');
   const save = db.prepare('UPDATE players SET progress = ?, revision = revision + 1 WHERE id = ? AND revision = ?');
+  const getStats = db.prepare('SELECT wins, losses, draws FROM duel_stats WHERE player = ?');
+  const addStats = db.prepare(`
+    INSERT INTO duel_stats(player, wins, losses, draws) VALUES(?, ?, ?, ?)
+    ON CONFLICT(player) DO UPDATE SET wins = wins + excluded.wins,
+      losses = losses + excluded.losses, draws = draws + excluded.draws
+  `);
   expire.run(Date.now());
+
+  function sessionKey(req) {
+    const cookie = req.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith(cookieName + '='));
+    return cookie ? digest(cookie.slice(cookieName.length + 1)) : '';
+  }
+
+  function identify(req) {
+    const key = sessionKey(req);
+    return key ? findSession.get(key, Date.now())?.id ?? null : null;
+  }
+
+  // Arena results and solo saves are independent, so a duel cannot invalidate a solo save.
+  function recordDuel(players, winner) {
+    if (players[0] === players[1]) return; // Includes two guests or a self-match.
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      players.forEach((id, slot) => {
+        if (id == null) return;
+        addStats.run(id, Number(winner === slot), Number(winner === 1 - slot), Number(winner === -1));
+      });
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
 
   function sessionInfo(key) {
     const row = findSession.get(key, Date.now());
     if (!row) return { user: null };
-    return { user: { username: row.username }, revision: row.revision, progress: JSON.parse(row.progress) };
+    const duel = getStats.get(row.id) || { wins: 0, losses: 0, draws: 0 };
+    return { user: { username: row.username }, revision: row.revision, progress: JSON.parse(row.progress), duel };
   }
 
   async function signIn(register, data, previous, res) {
@@ -208,8 +245,7 @@ function createAuth({ dataDir } = {}) {
         res.setHeader('Allow', routes.get(route));
         throw new RequestError(405, 'Method not allowed.');
       }
-      const cookie = req.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith(cookieName + '='));
-      const key = cookie ? digest(cookie.slice(cookieName.length + 1)) : '';
+      const key = sessionKey(req);
       if (route === '/api/session') return reply(res, 200, sessionInfo(key));
 
       // All state changes are same-origin JSON requests, including sign-in.
@@ -255,7 +291,7 @@ function createAuth({ dataDir } = {}) {
       return reply(res, 503, { error: 'Account service unavailable. Try again shortly.' });
     }
   }
-  return { routes, handle, close: () => db.close() };
+  return { routes, handle, arena: { identify, recordDuel }, close: () => db.close() };
 }
 
 module.exports = { createAuth };

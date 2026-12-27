@@ -5,6 +5,7 @@
 const Account = {
  username:'', revision:0, synced:'', state:'guest', busy:false, registering:false,
  pending:'', writing:null, retryTimer:null,
+ duel:{wins:0,losses:0,draws:0},
 
  async request(route, body, timeout=10000){
   let response, data;
@@ -37,6 +38,7 @@ const Account = {
   const name=this.username,version=this.revision;
   try{
    const data=await this.request('session');
+   if(name&&this.username===name&&data.user?.username===name)this.showRecord(data.duel);
    if(this.busy||this.state!=='saved'||this.username!==name||version!==this.revision)return;
    if(data.user?.username!==name||version!==data.revision)this.status(data.user?'conflict':'expired')
   }catch{/* A later write will retry if the connection is still down. */}
@@ -45,6 +47,7 @@ const Account = {
  use(data){
   clearTimeout(this.retryTimer);
   this.username=data.user?.username||'';
+  this.showRecord(data.duel);
   this.revision=data.revision??0;
   this.pending='';
   // Existing game systems keep references to this object across rounds.
@@ -52,6 +55,12 @@ const Account = {
   Object.assign(profile,defaultProfile(),this.username?data.progress:loadGuest());
   this.synced=JSON.stringify(profile);
   this.status(this.username?'saved':'guest')
+ },
+
+ showRecord(duel){
+  this.duel=duel||{wins:0,losses:0,draws:0};
+  if(!$('duelRecord'))return;
+  for(const field of ['wins','draws','losses'])txt('duel-'+field,this.duel[field].toLocaleString('en-US'))
  },
 
  status(state,message=''){
@@ -129,6 +138,12 @@ const Account = {
     <div>${icon('scrap')}<div><strong>${profile.scrap.toLocaleString('en-US')}</strong> Scrap</div></div>
     <div>${icon('titan')}<div><strong>${profile.wins.toLocaleString('en-US')}</strong> Solo wins</div></div>
    </div>
+   <h3 class="recordHeading">${icon('duel')} 1v1 record</h3>
+   <div id="duelRecord">
+    <div><strong id="duel-wins"></strong>Wins</div>
+    <div><strong id="duel-draws"></strong>Draws</div>
+    <div><strong id="duel-losses"></strong>Losses</div>
+   </div>
    <p id="syncStatus" role="status"></p>
    <div class="buttons">
     <button id="retrySave" data-do="retry-save" class="go">Retry save</button>
@@ -166,6 +181,8 @@ const Account = {
    </section>`);
   if(signed){
    txt('playerName',this.username);
+   this.showRecord(this.duel);
+   if(this.state==='saved')this.checkSession();
    this.status(this.state,this.message);
    if(game.started)$('signOut').textContent='Sign out & restart round';
    return

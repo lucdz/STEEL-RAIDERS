@@ -120,6 +120,7 @@ const DuelClient = {
  },
  end(winner,reason){
   if(this.result)return;
+  if(Account.username)Account.checkSession();
   const won=winner===this.slot,draw=winner<0;
   const heading=reason==='lost'?'Disconnected':draw?'Draw':won?'Victory':'Defeat';
   const details={lost:'The connection to the arena was lost.',time:'The tank with more armor remaining won.',draw:'Both tanks finished with equal armor.',destroyed:won?'Enemy tank destroyed.':'Your tank was destroyed.',disconnect:'Your opponent left the match.',forfeit:'You left the match.'};
