@@ -126,11 +126,18 @@ Object.assign(UI,{
    let type=this.type,paint=this.paint,s=statsFor(type,true),up=p.up[type];
    if(!this.showing){Showroom.init(renderer);this.showing=true}
    Showroom.set(type,paint);
+   const swatches=(label,start,samples)=>`<div class="finishRow" role="group" aria-label="${label}">
+    <div class="line"><h3>${label}${start?'<a class="skinGallery" href="/skins.html" target="_blank" rel="noopener">View all ↗</a>':''}</h3><span class="finishName" aria-live="polite">${paint>=start&&paint<start+samples.length?Vehicles.paints[paint]:''}</span></div>
+    <div class="colorrow">${samples.map((background,j)=>{
+     const i=start+j,name=Vehicles.paints[i];
+     return `<button data-do="paint:${i}" aria-pressed="${i===paint}" aria-label="${name}" title="${name}" class="swatch" style="background:${background}"></button>`
+    }).join('')}</div></div>`;
    markup=`<div class="garageTop"><div class="brand">${icon('garage')}<strong>FIELD <em>GARAGE</em></strong></div><div class="row"><div class="scrap">${icon('scrap')}${p.scrap.toLocaleString('en-US')} SCRAP</div>${btn('contracts','Daily contracts','gp','iconBtn')}${btn('back','Close','close','iconBtn')}</div></div>
    <div id="turntable" aria-label="Drag to rotate tank"></div><div class="rack">
    <h3>${pad(type+1)}  /  ${s.role}</h3><h1>${s.name}</h1><p>${s.gun}  ·  ${s.alt}</p>
-   <div class="break"></div><div class="line"><h3>Paint</h3><span>${Vehicles.paints[paint]}</span></div>
-   <div class="colorrow">${Vehicles.colors.map((color,i)=>`<button data-do="paint:${i}" aria-label="${Vehicles.paints[i]}" title="${Vehicles.paints[i]}" class="swatch ${paint===i?'current':''}" style="background:#${color.toString(16).padStart(6,'0')}"></button>`).join('')}</div>
+   <div class="break"></div>
+   ${swatches('Paint',0,Vehicles.colors.slice(0,6).map(c=>'#'+c.toString(16).padStart(6,'0')))}
+   ${swatches('Skins',6,TankSkins.map(skin=>skin.preview))}
    <div class="break"></div><h3>Upgrades</h3>
    ${['Armor durability','Engine power','Weapon damage','Reload speed'].map((n,i)=>{let cost=125+up[i]*100;return `<div class="upgrade"><span>${n}</span><div class="meter"><i style="width:${25*up[i]}%"></i></div><button class="up" data-do="up:${i}" title="${n} · Level ${up[i]} of 4" ${up[i]>=4||cost>p.scrap?'disabled':''}>${up[i]===4?'MAX':icon('scrap')+cost}</button></div>`}).join('')}
    <div class="break"></div><h3>Tactical gadget</h3>${btn('loadout',gadgets[this.gadget][0]+'  /  '+gadgets[this.gadget][1]+' s',gadgets[this.gadget][3],'fill')}
@@ -157,6 +164,16 @@ Object.assign(UI,{
   }
   if(page==='garage'){
    document.querySelector('.rack').scrollTop=oldOffset;
+   for(const row of document.querySelectorAll('.finishRow')){
+    row.onkeydown=e=>{
+     const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-6,ArrowDown:6}[e.key];
+     if(!delta||!e.target.matches('.swatch'))return;
+     e.preventDefault();
+     const index=Number(e.target.dataset.do.split(':')[1]),n=Vehicles.paints.length;
+     const next=document.querySelector(`[data-do="paint:${(index+delta+n)%n}"]`);
+     next.focus();next.click()
+    }
+   }
    let zone=$('turntable'),x;
    zone.onpointerdown=e=>{zone.setPointerCapture(e.pointerId);x=e.clientX};
    zone.onpointermove=e=>{if(zone.hasPointerCapture(e.pointerId)){Showroom.spin(e.clientX-x);x=e.clientX}}
@@ -180,7 +197,16 @@ Object.assign(UI,{
   }else if(cmd==='mute'){profile.mute=!profile.mute;AudioFX.set(profile.vol,profile.mute);save()}
   else if(cmd==='quality'){profile.quality=1-profile.quality;save();resize()}
   else if(cmd==='gadget'){this.gadget=i;this.open('garage');return}
-  else if(['paint','type','boss'].includes(cmd))this[cmd]=i;
+  else if(cmd==='paint'){
+   if(this.paint===i)return;
+   this.paint=i;Showroom.set(this.type,i);
+   for(const row of document.querySelectorAll('.finishRow')){
+    const selected=row.querySelector(`[data-do="${op}"]`);
+    row.querySelector('.finishName').textContent=selected?Vehicles.paints[i]:'';
+    for(const swatch of row.querySelectorAll('.swatch'))swatch.setAttribute('aria-pressed',String(swatch===selected))
+   }
+   return
+  }else if(['type','boss'].includes(cmd))this[cmd]=i;
   else{this.open(cmd);return}
   this.paintPage()
  }

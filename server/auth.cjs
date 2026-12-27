@@ -5,6 +5,7 @@ const { mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { createHash, randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
 const derive = require('node:util').promisify(scrypt);
+const PAINT_COUNT = 6 + require('../public/game/skins.js').length;
 
 const SESSION_SECONDS = 30 * 86400;
 const MAX_BODY = 8192;
@@ -67,7 +68,7 @@ function cleanProgress(value) {
   const invalid = new RequestError(400, 'Invalid player progress.');
   if (!record(value)) throw invalid;
   const { type, paint, gadget, up, scrap, wins, vol, mute, quality, day, daily } = value;
-  if (!uint(type, 4) || !uint(paint, 5) || !uint(gadget, 8) || !uint(scrap) || !uint(wins) ||
+  if (!uint(type, 4) || !uint(paint, PAINT_COUNT - 1) || !uint(gadget, 8) || !uint(scrap) || !uint(wins) ||
       !Array.isArray(up) || up.length !== 5 || !up.every(row =>
         Array.isArray(row) && row.length === 4 && row.every(v => uint(v, 4)))) throw invalid;
   if (vol !== undefined && !(Number.isFinite(vol) && vol >= 0 && vol <= 1) ||

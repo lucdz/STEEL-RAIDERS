@@ -4,6 +4,14 @@
 
 Dự án này tách giao diện WebGL, tài nguyên, mã mô phỏng và máy chủ WebSocket. Trình duyệt tải các tệp riêng từ cùng một tên miền. Phiên bản HTML ngoại tuyến cũ vẫn độc lập.
 
+## Bộ skin xe tăng
+
+![Sáu mẫu skin trên xe Iron Fang](docs/tank-skins.png)
+
+Mở tệp `public/skins.html` bằng trình duyệt hỗ trợ WebGL để xem mẫu 3D trực tiếp. Dùng hai mũi tên ở tên xe để đổi giữa năm dòng xe. Kéo để xoay, bấm vào xe để phóng to, nhấn **Esc** để đóng. Trang xem mẫu dùng chính mô hình trong game và có thể mở ngoại tuyến.
+
+Trong game, nhấn **G**, chọn một ô ở hàng **Skins** rồi chọn **Deploy with loadout** để trang bị. **View all** mở bảng so sánh trong thẻ mới. Sáu màu sơn cũ vẫn ở hàng **Paint**. Skin chỉ thay đổi ngoại hình, không ảnh hưởng đến va chạm, giáp hay sát thương.
+
 ## Chơi
 
 Game mở ở Free For All. Dùng **G** để vào gara, **M** để chọn chế độ đơn và **P** hoặc **Online** để đấu 1v1.

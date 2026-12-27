@@ -106,6 +106,26 @@ test('guest import, upgrades and sessions survive restart and a fresh login', as
   assert.deepEqual(login.data, restored);
 });
 
+test('skin selection survives guest import, switching back to a classic paint, and a fresh login', async t => {
+  const { request, session, stop, start } = await harness(t);
+  const player = credentials('Painter');
+  const progress = { ...guestSave(), paint: 6 };
+  const { cookie, data } = await request('register', 201, { ...player, progress });
+  assert.equal(data.progress.paint, 6);
+  let revision = data.revision;
+  for (const paint of [5, 11]) {
+    const result = await request('progress', 200, {
+      username: player.username, revision, progress: { ...progress, paint }
+    }, cookie);
+    revision = result.data.revision;
+    assert.deepEqual((await session(cookie)).progress, { ...progress, paint });
+  }
+  await stop();
+  await start();
+  const login = await request('login', 200, player);
+  assert.deepEqual(login.data.progress, { ...progress, paint: 11 });
+});
+
 test('accounts stay isolated across cookie changes and simultaneous saves', async t => {
   const { request, session } = await harness(t);
   const a = await request('register', 201, credentials('First'));
@@ -149,7 +169,10 @@ test('cross-site, oversized and invalid saves cannot corrupt the current profile
   await request('progress', 403, save, cookie, { origin: 'https://other.invalid' });
   await request('progress', 415, save, cookie, { 'content-type': 'text/plain' });
   await request('progress', 413, { ...save, padding: 'x'.repeat(8192) }, cookie);
-  for (const bad of [{ scrap: -1 }, { type: 42 }, { up: [[0,0,0,0]] }, { daily: [0,0] }]) {
+  for (const bad of [
+    { scrap: -1 }, { type: 42 }, { up: [[0,0,0,0]] }, { daily: [0,0] },
+    { paint: -1 }, { paint: 12 }, { paint: '6' }, { paint: 6.5 }
+  ]) {
     await request('progress', 400, { ...save, progress: { ...save.progress, ...bad } }, cookie);
   }
   assert.deepEqual(await session(cookie), data);

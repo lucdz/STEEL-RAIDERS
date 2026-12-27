@@ -2,8 +2,8 @@
 window.Vehicles=(()=>{
 'use strict';
 const T=THREE,V=T.Vector3, PI=Math.PI, TAU=2*PI, sides=[-1,1];
-const colors=[0xe4a130,0xab3f2d,0x718154,0x5085a0,0xe8dbc1,0x525267];
-const paints=['Sunstorm','Oxide Red','Ranger','Cold Steel','Bone White','Blackout'];
+const colors=[0xe4a130,0xab3f2d,0x718154,0x5085a0,0xe8dbc1,0x525267,...TankSkins.map(s=>s.base)];
+const paints=['Sunstorm','Oxide Red','Ranger','Cold Steel','Bone White','Blackout',...TankSkins.map(s=>s.name)];
 const rubber=0x29272b,iron=0x515358,dark=0x343337,ash=0x77746c,trim=0xbab09e,edge=0xd4c6a4,rust=0x974229,gold=0xf2b33b,snow=0xfff1cd,red=0xcd3921,black=0x17171a,amber=0xff7728,blue=0x65edff,green=0x939057;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t;
 function tint(c,k){return (clamp(((c>>16)&255)*k,0,255)<<16)|(clamp(((c>>8)&255)*k,0,255)<<8)|(clamp((c&255)*k,0,255)|0)}
@@ -122,7 +122,7 @@ function teeth(b,x,y,z,w,h,side){
  b.box(x,y+.66*h,z+.24*w,.044,.063,.29*w,red,.24);
 }
 const temp=new T.Object3D();
-function runningGear(root,b,span,half,tw,r,wheels){
+function runningGear(root,b,span,half,tw,r,wheels,skin){
  const link=new Batch(),wheel=new Batch(),total=4*half+TAU*r,count=Math.ceil(total/(r*.63)),pitch=total/count;
  link.box(0,0,0,tw,.17,pitch*.92,iron);link.box(0,.078,0,tw*.805,.072,pitch*.63,rubber);
  link.box(0,.106,-pitch*.33,tw*1.032,.067,pitch*.13,ash);
@@ -131,6 +131,14 @@ function runningGear(root,b,span,half,tw,r,wheels){
  for(const s of sides){
   wheel.x(s*tw*.42,0,0,wr*.812,.075,ash);wheel.x(s*tw*.45,0,0,wr*.67,.068,dark);
   wheel.x(s*tw*.54,0,0,wr*.31,.11,iron,10);wheel.x(s*(tw*.54+.06),0,0,wr*.186,.042,trim,6);
+  if(skin){
+   wheel.x(s*(tw*.54+.085),0,0,wr*.205,.045,skin.accent,8);
+   wheel.x(s*(tw*.54+.112),0,0,wr*.116,.024,skin.ink,6);
+   for(let j=0;j<14;j++){
+    const a=j*TAU/14;
+    wheel.box(s*(tw*.45+.042),wr*.737*Math.cos(a),wr*.737*Math.sin(a),.037,wr*.083,wr*.334,skin.base,a)
+   }
+  }
   for(let j=0;j<5;j++){const a=j*TAU/5;wheel.box(s*tw*.5,wr*.443*Math.cos(a),wr*.443*Math.sin(a),tw*.096,wr*.47,wr*.123,ash,a)}
   b.box(s*span,r+.11,0,tw*.53,r*1.38,half*2.07,dark);b.box(s*span,r*1.92+.09,0,tw*.89,.19,half*2.13,black);
  }
@@ -193,12 +201,14 @@ function banner(root,x,y,z,c){
  const posAttr=mesh.geometry.attributes.position;ref(root,'flag',{flag,posAttr,base:new Float32Array(posAttr.array)});
 }
 function make(type=0,paint=0){
- const root=new T.Group(),u=root.userData,p=colors[paint]||colors[0],d=tint(p,.68),stripe=paint===4?dark:snow;
+ const id=paint-6,skin=TankSkins[id];
+ const root=new T.Group(),u=root.userData,p=colors[paint]||colors[0],d=skin?.dark??tint(p,.68),stripe=skin?.light??(paint===4?dark:snow);
  const b=new Batch(),l=new Batch(),t=new Batch(),e=new Batch(),a1=new Batch(),a2=new Batch(),g=new Batch(),fl=new Batch(),crew=new Batch();
  u.type=type;u.travel=0;ref(root,'exhausts',[]);ref(root,'spinners',[]);ref(root,'parts',[]);
  const span=[1.56,1.4,1.73,1.57,1.52][type],half=[2.52,2.32,2.68,2.43,2.58][type],tw=type===2?1:.84,r=type===1?.505:type===2?.67:.593;
- const hw=span+tw/2,deck=2*r+.45,len=half+r,glow=type===4?blue:amber,accent=type===4?0x60e8ff:paint===1?gold:red;
- runningGear(root,b,span,half,tw,r,type===2?6:5);
+ const hw=span+tw/2,deck=2*r+.45,len=half+r,glow=skin?.light??(type===4?blue:amber),accent=skin?.accent??(type===4?0x60e8ff:paint===1?gold:red);
+ u.paint=paint;
+ runningGear(root,b,span,half,tw,r,type===2?6:5,skin);
  b.plate(0,.86,0,span*1.64,.91,len*1.97,dark,.24,.025);
  b.plate(0,deck-.32,0,2*hw-.18,.55,len*1.972,d,.35,.063,-.06);
  b.plate(0,deck-.035,0,hw*1.48,.22,len*1.81,p,.28,.07,-.14);
@@ -215,8 +225,10 @@ function make(type=0,paint=0){
  for(const s of sides){
   b.z(s*.962,deck-.539,len+.06,.166,.208,trim,8);b.z(s*.962,deck-.539,len+.174,.094,.038,black,8);
   b.box(s*.875,deck-.231,len-.039,.133,.211,.103,d,.246);
-  b.box(s*.71,deck-.024,len-.561,.109,.049,.982,stripe,.31);
-  b.box(s*.598,deck-.024,len-.561,.032,.047,.982,stripe,.31);
+  if(!skin){
+   b.box(s*.71,deck-.024,len-.561,.109,.049,.982,stripe,.31);
+   b.box(s*.598,deck-.024,len-.561,.032,.047,.982,stripe,.31);
+  }
   b.box(s*.972,deck+.091,len-1.156,.41,.108,.578,d,.018);
   for(let j=-1;j<=1;j++)b.box(s*.972,deck+.147,len-1.156+j*.13,.284,.041,.061,iron,.24);
  }
@@ -242,7 +254,7 @@ function make(type=0,paint=0){
    const col=i===1?d:(i===3&&type===3?accent:p),w=len*.364;
    A.plate(x,deck+.044,q,tw+.12,.125,w,col,.076);
    A.box(out,deck-.212,q,.155,.567,w,col,.018*(i%2),0,s*.038);
-   A.box(out+s*.084,deck-.463,q,.024,.052,w-.04,ash);
+   A.box(out+s*.084,deck-.463,q,.024,.052,w-.04,skin?.accent??ash);
    for(const m of sides){
     A.x(out+s*.091,deck-.021,q+m*(w/2-.12),.048,.048,trim,6);
     A.cyl(x+m*.28,deck+.127,q-w*.36,.045,.044,ash,6);
@@ -254,13 +266,15 @@ function make(type=0,paint=0){
     A.face([[px,deck+.108,pz],[px+sz,deck+.108,pz+.039],[px+sz*1.3,deck+.108,pz+.018]],cl);
    }
    A.box(x+.19*s,deck+.11,q-w*.431,.317,.012,.022,trim);
-   if(i===2||i===1)A.box(out+s*.092,deck-.208,q,.032,.49,.125,stripe,.31);
+   if(!skin&&(i===2||i===1))A.box(out+s*.092,deck-.208,q,.032,.49,.125,stripe,.31);
   }
-  teeth(b,s*(hw+.147),deck-.238,.753*len,1.1,.335,s);
-  b.box(x,deck-.01,len-.137,tw*.83,.292,.155,dark);l.box(x,deck-.016,len-.05,tw*.55,.143,.045,0xffedb9);
+  if(!skin)teeth(b,s*(hw+.147),deck-.238,.753*len,1.1,.335,s);
+  b.box(x,deck-.01,len-.137,tw*.83,.292,.155,dark);l.box(x,deck-.016,len-.05,tw*.55,.143,.045,skin?.light??0xffedb9);
   b.box(x,deck-.02,z+.109,tw*.79,.26,.153,dark);l.box(x,deck-.022,z+.024,tw*.53,.097,.045,0xff4325);
-  b.box(x,deck+.108,len*.711,.163,.017,.8,stripe);
-  b.box(x+s*.19,deck+.108,len*.711,.052,.018,.8,stripe);
+  if(!skin){
+   b.box(x,deck+.108,len*.711,.163,.017,.8,stripe);
+   b.box(x+s*.19,deck+.108,len*.711,.052,.018,.8,stripe);
+  }
   const ex=s*.956;
   e.z(ex,deck-.234,z+.309,.248,.88,iron,12,.212);e.z(ex,deck-.234,z-.132,.247,.196,ash);
   e.z(ex,deck-.234,z-.234,.206,.022,black);l.z(ex,deck-.234,z-.247,.153,.022,glow);
@@ -274,7 +288,7 @@ function make(type=0,paint=0){
    e.box(.508*s,deck+.368,zz,.33,.07,.155,trim,.01,0,s*.43);
    e.cyl(.75*s,deck+.346,zz,.047,.09,rust,7);
   }
-  pod(s===1?a1:b,x,deck+.304,z+1.24,tw*.84,.354,1.027,s===1?green:d);
+  pod(s===1?a1:b,x,deck+.304,z+1.24,tw*.84,.354,1.027,skin?.dark??(s===1?green:d));
   b.box(x,deck+.186,z+.48,tw*.79,.161,.39,iron);
   b.box(x,deck+.28,z+.48,.151,.031,.36,gold);
   if(type===1||type===3){
@@ -290,8 +304,8 @@ function make(type=0,paint=0){
    for(let j=0;j<4;j++)b.z((j*.514+.251)*s,.66,len+.60-.096*j,.205,.745,trim,5,.01);
   }
   if(type===4){
-   b.plate(x,deck+.234,.68,tw*.83,.286,3.7,dark,.285,.21,-.23);
-   l.box(x,deck+.39,.62,.105,.032,2.88,blue);
+   b.plate(x,deck+.234,.68,tw*.83,.286,3.7,skin?.dark??dark,.285,.21,-.23);
+   l.box(x,deck+.39,.62,.105,.032,2.88,skin?.light??blue);
   }
  }
  e.plate(0,deck+.145,-len+.816,.753,.367,1.248,iron,.103,.14);
@@ -301,7 +315,7 @@ function make(type=0,paint=0){
  const y=deck+.688,turret=ref(root,'turret',point(root,0,y,.27)),gun=ref(root,'gun',point(turret,0,.02,.77));
  const tube=ref(root,'tube',point(gun)),rooftop=type===2?.685:type===4?.38:.505;
  const W=[2.87,2.1,3.35,2.77,3.14][type],D=[2.75,2.23,2.95,2.46,3.31][type];
- t.plate(0,-.169,0,W,.47,D,dark,.45,.051);
+ t.plate(0,-.169,0,W,.47,D,skin?.ink??dark,.45,.051);
  t.plate(0,.078,-.033,W+.04,(rooftop-.085)*1.9,D,p,.48,type===4?.38:.175,-.096);
  t.plate(0,rooftop-.066,-.144,W*.73,.166,D*.717,d,.226,.04);
  t.box(0,.007,-D/2-.009,W*.635,.578,.218,iron);
@@ -310,17 +324,18 @@ function make(type=0,paint=0){
  for(const s of sides){
   t.box(s*W*.21,.01,-D/2-.165,.097,.346,.018,stripe,0,0,-.28);
   t.plate(s*W*.408,.094,.137,.46,.53,D*.69,p,.129,.171);
-  t.box(s*(W*.408+.222),.086,-.112,.038,.326,.141,stripe,.28);
+  if(skin&&type>=2)t.box(s*(W*.408+.222),.14,.137,.096,.435,D*.69-.342,d);
+  if(!skin)t.box(s*(W*.408+.222),.086,-.112,.038,.326,.141,stripe,.28);
   for(let j=0;j<4;j++)t.x(s*(W*.408+.235),-.071,j*.346-.62,.041,.048,trim,6);
   t.box(s*.741,.171,D*.36,.55,.275,.277,dark);
-  fl.box(s*.741,.183,D*.36+.148,.381,.087,.036,type===4?blue:0xffbd55);
+  fl.box(s*.741,.183,D*.36+.148,.381,.087,.036,skin?.light??(type===4?blue:0xffbd55));
   if(type===0||type===1){
    const px=s*(W*.42+.105),py=type===1?.67:.429;
-   t.plate(px,py,-.31,.67,.606,1.425,iron,.075,.018);
+   t.plate(px,py,-.31,.67,.606,1.425,skin?.dark??iron,.075,.018);
    t.box(px,py+.285,-.31,.698,.106,1.401,p);
    for(const ax of sides)for(const ay of sides){
     t.z(px+.156*ax,py+.141*ay,.428,.127,.142,black,8);
-    t.z(px+.156*ax,py+.141*ay,.541,.092,.201,red,8,.016);
+    t.z(px+.156*ax,py+.141*ay,.541,.092,.201,skin?.accent??red,8,.016);
     t.z(px+.156*ax,py+.141*ay,-1.05,.114,.087,ash,8);
     t.z(px+.156*ax,py+.141*ay,-1.1,.078,.032,black,8);
    }
@@ -337,14 +352,14 @@ function make(type=0,paint=0){
  t.plate(-.443,rooftop+.177,-.193,.424,.163,.451,p,.07);
  fl.box(-.443,rooftop+.188,.042,.32,.093,.027,0x71d3da);
  t.cyl(.736,rooftop+.51,-.648,.013,1.1,black,6);t.cyl(.736,rooftop+1.076,-.648,.028,.067,trim,6);
- banner(root,-span+.029,deck+.487,-len+1.171,paint===1?black:red);
+ banner(root,-span+.029,deck+.487,-len+1.171,skin?.base??(paint===1?black:red));
  u.roofY=y;const mlen=[3.87,3.29,4.012,2.246,4.444][type];
  if(type===0||type===2){
   const r=type===2?.291:.154;
   g.z(0,0,mlen*.48,r,mlen,iron,14,r*.84);
   g.z(0,0,.48,r*1.93,1.48,dark,12,r*1.57);
   g.z(0,0,.59,r*2.033,.68,p,12,r*1.862);
-  for(const z of [1.168,1.356,2.04,mlen-.58])g.z(0,0,z,r*1.253,.123,ash);
+  for(const z of [1.168,1.356,2.04,mlen-.58])g.z(0,0,z,r*1.253,.123,skin?.accent??ash);
   g.z(0,0,mlen-.414,r*1.49,.739,tint(p,.89),12,r*1.68);
   g.z(0,0,mlen-.126,r*1.831,.251,iron,12,r*1.73);
   g.z(0,0,mlen+.007,r*1.351,.029,black,12);
@@ -366,14 +381,17 @@ function make(type=0,paint=0){
   const electron=new Batch();
   for(const s of sides){
    g.box(s*.237,0,2.57,.236,.274,3.88,iron);g.box(s*.237,.149,2.68,.17,.052,3.57,p);
-   electron.box(s*.119,0,2.57,.053,.176,3.84,blue);
+   electron.box(s*.119,0,2.57,.053,.176,3.84,skin?.light??blue);
    for(let j=0;j<6;j++)g.box(s*.235,0,1.151+j*.38,.41,.464,.177,dark);
   }
   electron.bake(tube,lit);
  }
  ref(root,'muzzle',point(tube,0,0,mlen+.095));
+ const spec={id,skin,type,deck,len,span,tw,hw,W,D,rooftop,mlen};
+ if(skin)fitSkinKit({...spec,b,l,t,fl,g});
  b.bake(root);l.bake(root,lit);t.bake(turret);fl.bake(turret,lit);g.bake(tube);
  ref(root,'engine',e.bake(root));ref(root,'crew',crew.bake(turret));ref(root,'armor',[a1.bake(root),a2.bake(root)]);
+ if(skin)paintSkin(root,spec);
  // Preserve the live ballistics pivots while replacing mechanical detail at distance.
  const lod=ref(root,'lod',new T.LOD()),near=new T.Group(),far=new T.Group();
  for(const child of root.children.slice())near.add(child);
@@ -383,6 +401,7 @@ function make(type=0,paint=0){
  for(const s of sides){
   chassis.box(s*span,.727,0,tw+.042,1.307,len*1.971,rubber);
   chassis.box(s*span,deck-.21,0,tw+.116,.572,len*1.937,p);
+  if(skin)chassis.box(s*span,deck-.355,0,tw+.14,.18,len*1.935,accent);
   chassis.box(s*span,deck-.06,-len,.47,.174,.104,red);
   chassis.box(s*span,deck-.06,len,.47,.174,.104,snow);
   if(type<2)upper.box(s*W*.46,.394,-.3,.611,.508,1.376,dark);

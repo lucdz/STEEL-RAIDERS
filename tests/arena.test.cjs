@@ -125,6 +125,26 @@ test('invite rooms are private, case-insensitive and single-use', async t => {
   assert.equal(arena.stats().matches, 1);
 });
 
+test('both duel clients see the same paints and skins in private rooms and matchmaking', async t => {
+  const { player } = await harness(t);
+  for (const [privateRoom, left, right, expected] of [
+    [false, 6, 5, [6, 5]],
+    [true, 11, 8, [11, 8]],
+    [false, 12, -1, [0, 0]],
+    [true, '11', 6.5, [0, 0]]
+  ]) {
+    const a = await player(), b = await player();
+    a.send({ type: privateRoom ? 'create' : 'queue', paint: left });
+    const { code } = await a.receive('waiting');
+    b.send({ type: privateRoom ? 'join' : 'queue', code, paint: right });
+    const starts = await Promise.all([a.receive('start'), b.receive('start')]);
+    for (const start of starts) assert.deepEqual(start.paints, expected);
+    const ended = b.receive('end');
+    a.ws.close();
+    await ended;
+  }
+});
+
 test('cancelling a room or queue frees its seat', async t => {
   const { player, arena } = await harness(t);
   const p = await player(), q = await player();

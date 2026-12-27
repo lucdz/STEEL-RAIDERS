@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Steel Raiders / Tank skins</title>
+ <link rel="icon" href="assets/insignia.svg">
+ <link rel="stylesheet" href="skins.css">
+</head>
+<body>
+ <main>
+  <header>
+   <div class="mast"><img src="assets/insignia.svg" alt=""><h1>STEEL <span>RAIDERS</span></h1></div>
+   <div class="collection">TANK SKINS <i></i> SERIES 01</div>
+   <div class="vehicle"><button id="prevType" aria-label="Previous tank">‹</button><span id="type" aria-live="polite">Iron Fang</span><button id="nextType" aria-label="Next tank">›</button></div>
+  </header>
+  <div id="grid" aria-label="Skin collection"></div>
+  <footer><span>Drag to rotate &nbsp; / &nbsp; Click to inspect</span><button id="reset">Reset view</button></footer>
+  <div id="problem" role="alert" hidden>Enable WebGL in your browser to preview these tanks.</div>
+ </main>
+ <dialog id="viewer">
+  <button id="close" aria-label="Close">×</button>
+  <div id="focus"></div>
+  <div class="pager"><button id="back" aria-label="Previous skin">‹</button><span id="caption"></span><button id="forward" aria-label="Next skin">›</button></div>
+ </dialog>
+ <script src="assets/three.min.js"></script>
+ <script src="game/skins.js"></script>
+ <script src="game/skin-paint.js"></script>
+ <script src="game/skin-kit.js"></script>
+ <script src="game/vehicles.js"></script>
+ <script src="game/skin-gallery.js"></script>
+</body>
+</html>

@@ -4,6 +4,7 @@ const { randomInt } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const { WebSocket, WebSocketServer } = require('ws');
 const Duel = require('../public/game/duel-sim.js');
+const PAINT_COUNT = 6 + require('../public/game/skins.js').length;
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const STEP = 1 / 60;
@@ -127,7 +128,7 @@ function attachArena(httpServer, accounts) {
     }
     if (p.enrolled) return fail(p, 'This connection already has a session.');
     p.enrolled = true;
-    p.paint = Number.isInteger(msg.paint) && msg.paint >= 0 && msg.paint < 6 ? msg.paint : 0;
+    p.paint = Number.isInteger(msg.paint) && msg.paint >= 0 && msg.paint < PAINT_COUNT ? msg.paint : 0;
     if (msg.type === 'queue') {
       for (const opponent of queue) {
         if (opponent.ws.readyState === OPEN) return pair(opponent, p, now);
