@@ -1,0 +1,10 @@
+node_modules/
+.env*
+*.log
+.railway/
+coverage/
+test-results/
+.data/
+*.sqlite*
+*.db
+*.db-*

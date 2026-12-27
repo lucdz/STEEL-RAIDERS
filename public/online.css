@@ -1,0 +1,31 @@
+#actions .pvp{background:var(--gold);color:#191c1e;border-top-color:#fff2b2}
+@media(min-width:1000px) and (max-width:1160px){#hint{bottom:12px}}
+@media(min-width:900px) and (max-width:999px){#hint{display:none}}
+#actions .pvp:hover{background:#ffda83;color:#0c0e0e}
+#actions .pvp kbd{color:#161718;border-color:#2c1b0d66;background:transparent}
+.in-duel #actions button:not([data-do="pause"]),.in-duel #abilities{display:none}
+.in-duel #primary{clip-path:var(--clip)}
+.arenaPanel p{font-size:18px;line-height:1.42}
+.arenaPanel h1{margin:8px 0 14px}
+.arenaPanel .buttons{gap:10px}
+.arenaPanel input{user-select:text;-webkit-user-select:text;touch-action:auto;padding:12px;color:#fff3da;border:1px solid #ffe6b454;background:#0e1214;font:600 18px Plex;width:100%;min-width:0;outline-offset:-2px;outline-color:var(--gold)}
+.joinRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#joinCode{text-transform:uppercase;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+#joinCode::placeholder{font:700 16px Barlow;letter-spacing:.08em;color:#c1bcac}
+#duelError:not(:empty){color:#ff9377;font:600 17px Barlow;margin-top:12px}
+.ruleLine{display:flex;align-items:center;gap:12px;margin:22px 0 12px;font:600 13px Plex;color:var(--gold);text-transform:uppercase;letter-spacing:.08em}
+.ruleLine:before,.ruleLine:after{content:"";height:1px;background:var(--line);flex:1}
+.arenaInfo,#inviteNotice:not(:empty){text-align:center;margin-top:18px;color:#d6cdba;text-transform:uppercase;letter-spacing:.065em;font:600 13px Plex}
+#roomCode{user-select:all;-webkit-user-select:all;font:600 clamp(32px,7vw,52px) Plex;background:#101315;color:var(--gold);border-inline:3px solid var(--gold);padding:10px 0;text-align:center;letter-spacing:.13em;margin-top:16px}
+.searchBar{height:4px;margin:22px 0;overflow:hidden;background:#141719}
+.searchBar:after{content:'';display:block;width:65%;height:100%;background:var(--gold);animation:loading .96s infinite alternate}
+@media(min-width:1161px) and (max-width:1370px){#actions kbd{display:none}}
+@media(max-width:1160px){#actions .pvp span{display:block}#actions .pvp kbd{display:none}}
+@media(max-width:760px){#actions .pvp span{display:none}}
+@media(max-width:465px){.joinRow{grid-template-columns:1fr}.arenaPanel p{font-size:16px}.arenaPanel h1{font-size:28px}.arenaPanel .buttons{margin-top:12px}.arenaPanel .ruleLine{margin:13px 0}.touch #actions button{min-width:37px;width:38px;padding:0 7px}}
+@media(max-width:365px){.touch #actions{gap:3px;right:6px}.touch #actions button{min-width:32px;width:32px}.touch #actions svg{width:18px;height:18px}.touch #identity{zoom:.56}}
+@media(max-height:530px) and (orientation:landscape){
+ .arenaPanel{width:min(640px,95vw);padding:14px 19px}.arenaPanel .eyebrow{margin-bottom:1px}
+ .arenaPanel h1{margin:3px 0 7px}.arenaPanel p{font-size:16px}.arenaPanel .buttons,.ruleLine,.arenaInfo{margin-top:9px}
+ .arenaPanel .ruleLine{margin-bottom:4px}.arenaPanel .buttons{gap:6px}.arenaPanel input{padding:7px}
+}

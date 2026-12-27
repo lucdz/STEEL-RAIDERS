@@ -1,0 +1,89 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function client() {
+  // Run the browser save code with an isolated guest store and controlled network.
+  const files = ['game.js', 'account.js'].map(file =>
+    fs.readFileSync(path.join(__dirname, '../public/game', file), 'utf8'));
+  const guest = new Map();
+  const button = {dataset:{}, setAttribute(){}};
+  const context = vm.createContext({
+    localStorage: {getItem: k => guest.get(k), setItem: (k,v) => guest.set(k,v)},
+    $: id => id === 'accountButton' ? button : null, txt(){}, setTimeout, clearTimeout
+  });
+  return vm.runInContext(files.join('\n')+'\n;({Account, profile, save, defaultProfile, loadGuest})', context);
+}
+
+test('guest saves stay local and survive switching to and from an account', async () => {
+  const {Account, profile, save, defaultProfile, loadGuest} = client();
+  profile.scrap = 722;
+  save();
+  Account.use({user:{username:'Pilot'},progress:defaultProfile(),revision:2});
+  assert.equal(profile.scrap,350);
+  Account.request = async () => ({revision:3});
+  profile.scrap = 218;
+  save();
+  await Account.writing;
+  assert.equal(loadGuest().scrap,722);
+  Account.use({user:null});
+  assert.equal(profile.scrap,722);
+  assert.equal(Account.state,'guest');
+});
+
+test('fast consecutive upgrades are serialized and duplicate snapshots are skipped', async () => {
+  const {Account, profile, defaultProfile} = client();
+  Account.use({user:{username:'Pilot'},progress:defaultProfile(),revision:4});
+  let release;
+  const first = new Promise(resolve => { release=resolve; });
+  const writes = [];
+  Account.request = async (route, payload) => {
+    writes.push([route,payload.username,payload.revision,payload.progress.scrap]);
+    if (writes.length === 1) await first;
+    return {revision:payload.revision+1};
+  };
+  await Account.save();
+  assert.equal(writes.length,0);
+  profile.scrap=225;
+  const saving=Account.save();
+  profile.scrap=100;
+  Account.save();
+  Account.save();
+  assert.equal(writes.length,1);
+  release();
+  await saving;
+  await Account.save();
+  assert.deepEqual(writes,[['progress','Pilot',4,225],['progress','Pilot',5,100]]);
+  assert.equal(Account.state,'saved');
+  assert.equal(Account.revision,6);
+});
+
+test('network failure is retryable but a session change or revision conflict stops all writes', async () => {
+  const {Account, profile, defaultProfile} = client();
+  const data={user:{username:'Pilot'},progress:defaultProfile(),revision:1};
+  Account.use(data);
+  let attempts=0;
+  Account.request=async()=>{attempts++;throw new Error('offline')};
+  profile.wins++;
+  await Account.save();
+  assert.equal(Account.state,'offline');
+  Account.request=async()=>{attempts++;return {revision:2}};
+  await Account.save();
+  assert.equal(Account.state,'saved');
+  assert.equal(attempts,2);
+  for (const [code,state] of [[401,'expired'],[409,'conflict']]) {
+    Account.use(data);
+    const before=attempts;
+    Account.request=async()=>{attempts++;throw {status:code}};
+    profile.scrap++;
+    await Account.save();
+    assert.equal(Account.state,state);
+    profile.scrap++;
+    await Account.save();
+    assert.equal(attempts,before+1);
+  }
+});

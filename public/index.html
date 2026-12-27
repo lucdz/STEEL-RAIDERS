@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>STEEL RAIDERS • Online Tank Arena</title>
+<meta name="description" content="Fight a live 1v1 tank duel or take on four single-player modes in this 3D desert combat game.">
+<link rel="icon" href="/assets/insignia.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/black-ops-one-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/online.css">
+<link rel="stylesheet" href="/account.css">
+</head>
+<body>
+<canvas id="world" aria-label="Steel Raiders 3D battlefield"></canvas>
+<div id="hud">
+ <div id="vignette"></div><div id="hurt"></div><canvas id="scope"></canvas>
+ <div id="identity">
+  <div class="brand"><span id="badge"></span><strong>STEEL <em>RAIDERS</em></strong></div>
+  <div id="objective"><b id="modeName">FREE FOR ALL</b><span class="divider"></span><span id="modeStats"></span></div>
+  <div id="secondary"></div><div id="notice"></div>
+ </div>
+ <div id="actions"></div>
+ <div id="targetbar"></div>
+ <div id="radar"><canvas id="map" width="440" height="440"></canvas></div>
+ <div id="status">
+  <div class="speedline"><strong id="speed">00</strong><span>KM/H</span><i></i><span id="turboLabel">TURBO</span><div class="meter" id="turbo"><i></i></div></div>
+  <section class="armor"><div id="tankIcon"></div><div class="armorbody">
+   <div class="line"><strong id="vehicle"></strong><span id="hp"></span></div><div id="armorbar" class="meter"><i></i></div>
+  </div></section>
+ </div>
+ <div id="weapons">
+  <div id="primary"><span id="primaryIcon"></span><div class="weaponbody"><div id="gunName"></div><div id="load" class="meter"><i></i></div></div><div id="ammo"></div></div>
+  <div id="abilities"><button id="special"></button><button id="gadget"></button></div>
+ </div>
+ <div id="hint"></div>
+ <div id="touch">
+  <div id="joystick"><div></div></div><button id="boost"></button><button id="brake"></button><button id="shoot"></button><button id="reverse"></button>
+ </div>
+</div>
+<div id="menu" hidden></div>
+<div id="loading"><strong>STEEL <em>RAIDERS</em></strong><div>ASSEMBLING THE WASTELAND</div><i></i></div>
+<noscript>Enable JavaScript and WebGL to play Steel Raiders.</noscript>
+<script defer src="/assets/three.min.js"></script>
+<script defer src="/game/duel-sim.js"></script>
+<script defer src="/game/vehicles.js"></script>
+<script defer src="/game/desert.js"></script>
+<script defer src="/game/modes.js"></script>
+<script defer src="/game/audio.js"></script>
+<script defer src="/game/effects.js"></script>
+<script defer src="/game/game.js"></script>
+<script defer src="/game/combat.js"></script>
+<script defer src="/game/scope.js"></script>
+<script defer src="/game/showroom.js"></script>
+<script defer src="/game/ui.js"></script>
+<script defer src="/game/online.js"></script>
+<script defer src="/game/account.js"></script>
+<script defer src="/game/main.js"></script>
+</body></html>
