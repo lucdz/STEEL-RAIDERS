@@ -6,6 +6,7 @@ const { gzipSync } = require('node:zlib');
 const { createHash } = require('node:crypto');
 const { attachArena } = require('./arena.cjs');
 const { createAuth } = require('./auth.cjs');
+const { createAdmin } = require('./admin.cjs');
 
 const contentTypes = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
@@ -27,16 +28,18 @@ function readAssets(dir, prefix = '/', assets = new Map()) {
   }
   return assets;
 }
+const pages = new Map([['/','/index.html'], ['/admin','/admin/index.html'], ['/admin/','/admin/index.html']]);
 function createApp(options = {}) {
   const assets = readAssets(path.join(__dirname,'../public'));
   const accounts = createAuth(options);
+  const admin = createAdmin({ office: accounts.office, arena: () => arena });
   const server=http.createServer((req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'self' wss: ws:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
     const route=req.url.split('?')[0];
-    if (accounts.routes.has(route)) return accounts.handle(route, req, res);
+    for (const service of [accounts, admin]) if (service.routes.has(route)) return service.handle(route, req, res);
     if (!['HEAD','GET'].includes(req.method)) {
       res.writeHead(405,{Allow:'GET, HEAD'});return res.end();
     }
@@ -45,7 +48,7 @@ function createApp(options = {}) {
       res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});
       return res.end(JSON.stringify(value));
     }
-    const asset=assets.get(route==='/'?'/index.html':route);
+    const asset=assets.get(pages.get(route)||route);
     if(!asset){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Not found')}
     res.setHeader('ETag',asset.etag);
     res.setHeader('Cache-Control','public, max-age=0, must-revalidate');

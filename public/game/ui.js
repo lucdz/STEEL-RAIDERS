@@ -3,6 +3,7 @@ const icons={
  user:'M12 2a5 5 0 1 1 0 10 5 5 0 1 1 0-10zM3 22v-2a7 7 0 0 1 7-6h4a7 7 0 0 1 7 6v2z',
  duel:'M2 3l5 1 12 12-3 3L4 7zm20 0-5 1-4 4 3 3 4-4zM8 13l3 3-3 3-3-3zM1 20l4-4 3 3-4 4zm15-1 3-3 4 4-3 3z',
  badge:'M1 5h22l-2 4H3zm3 6h16l-2 4H6zm3 6h10l-5 5z M10 1h4v3h-4z',
+ expand:'M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zM2 14h3v5h5v3H2zm17 0h3v8h-8v-3h5z',
  pause:'M5 4h5v16H5zm9 0h5v16h-5z',close:'M5 3l7 7 7-7 2 2-7 7 7 7-2 2-7-7-7 7-2-2 7-7-7-7z',
  play:'M6 3v18l15-9z',garage:'M1 7l11-5 11 5v15h-4V9H5v13H1zm6 5h10v2H7zm0 4h10v2H7zm0 4h10v2H7z',
  modes:'M1 2h9v9H1zm13 0h9v9h-9zM1 14h9v8H1zm13 0h9v8h-9z',
@@ -51,7 +52,9 @@ Object.assign(UI,{
   $('actions').insertAdjacentHTML('afterbegin',btn('online','<span>Online</span>'+key('P'),'duel','pvp'));
   $('actions').firstElementChild.setAttribute('aria-label','Online 1v1');
   $('actions').lastElementChild.insertAdjacentHTML('beforebegin','<button id="accountButton" data-do="account">'+icon('user')+'<span id="accountLabel">Sign in</span><i></i></button>');
-  $('actions').onclick=e=>{let id=e.target.closest('button')?.dataset.do;if(id)this.open(id)};
+  // iPhones have no full-screen mode for web pages, so the button only appears where it works.
+  if(touchUI&&document.documentElement.requestFullscreen)$('actions').lastElementChild.insertAdjacentHTML('beforebegin','<button id="fullscreenButton" data-do="fullscreen" aria-label="Full screen" title="Full screen">'+icon('expand')+'</button>');
+  $('actions').onclick=e=>{let id=e.target.closest('button')?.dataset.do;if(id==='fullscreen')goFullscreen();else if(id)this.open(id)};
   $('menu').onclick=e=>{let b=e.target.closest('button');if(!b||b.disabled)return;AudioFX.init();AudioFX.play('click');this.action(b.dataset.do)}
  },
  setUp(g){
@@ -115,7 +118,7 @@ Object.assign(UI,{
    markup=panel('Paused',modeInfo[g.mode][0],`<p>${modeInfo[g.mode][1]}</p>
    <div class="buttons">${btn('back','Resume','play','go')}<div class="row">${btn('restart','Restart','restart')}${btn('garage','Garage','garage')}${btn('modes','Modes','modes')}</div></div>
    <div class="sound">${btn('mute','',p.mute?'mute':'sound','iconBtn')}<input id="volume" type="range" min="0" max="100" value="${Math.round(p.vol*100)}" aria-label="Sound effects"><span id="volText">${Math.round(p.vol*100)}%</span>${btn('quality',p.quality?'High detail':'Performance')}</div>
-   ${touchUI?'<div class="break"></div><p>Drive with the left stick. Drag the battlefield to aim, hold the sight button to fire, and tap a weapon to deploy it.</p>':`<div class="controls">${bindings.map(([n,k])=>`<div>${n}${key(k)}</div>`).join('')}</div>`}`)
+   ${touchUI?'<div class="break"></div><p>Drive with the left stick. Hold the sight button to fire and slide your thumb to aim, or drag anywhere on the battlefield. Tap a weapon to deploy it.</p>':`<div class="controls">${bindings.map(([n,k])=>`<div>${n}${key(k)}</div>`).join('')}</div>`}`)
   }
   if(page==='modes'){
    markup=panel('Game modes','Operation select',`<div class="modegrid">${Object.entries(modeInfo).map(([id,[n,d]])=>`<button class="modecard ${id===this.selected?'current':''}" data-do="select:${id}">${icon(id)}<h2>${n}</h2><p>${d}</p></button>`).join('')}</div>

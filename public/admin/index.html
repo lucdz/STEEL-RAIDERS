@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Quản trị • STEEL RAIDERS</title>
+<link rel="icon" href="/assets/insignia.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<header>
+ <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5h22l-2 4H3zm3 6h16l-2 4H6zm3 6h10l-5 5z"/></svg><strong>STEEL <em>RAIDERS</em></strong></a>
+ <div id="account" hidden><span id="adminName"></span><button id="signOut" class="quiet">Đăng xuất</button></div>
+</header>
+
+<main id="login" hidden>
+ <form id="loginForm" class="panel" method="post">
+  <h1>Quản trị</h1>
+  <p>Đăng nhập bằng tài khoản game có quyền quản trị.</p>
+  <label>Tên đăng nhập<input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24" required></label>
+  <label>Mật khẩu<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+  <button class="go" type="submit">Đăng nhập</button>
+  <p id="loginError" class="error" role="alert"></p>
+ </form>
+</main>
+
+<main id="office" hidden>
+ <h1>Quản trị</h1>
+ <dl id="totals"></dl>
+ <p id="mailNote" hidden><b>Gửi email chưa bật.</b> Người chơi vẫn lưu được email khôi phục, nhưng ai quên mật khẩu thì bạn cần tạo link đặt lại cho họ.</p>
+ <div class="tabs" role="tablist" aria-label="Nội dung quản trị">
+  <button id="playersTab" role="tab" aria-controls="players" aria-selected="true">Người chơi</button>
+  <button id="logTab" role="tab" aria-controls="log" aria-selected="false">Nhật ký</button>
+ </div>
+ <p id="officeError" class="error" role="alert"></p>
+ <p id="officeNotice" role="status"></p>
+ <section id="players" role="tabpanel" aria-labelledby="playersTab">
+  <form id="filters" role="search">
+   <input id="search" type="search" placeholder="Tìm tên hoặc email" aria-label="Tìm tên hoặc email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="254">
+   <label class="select">Sắp xếp
+    <select id="sort">
+     <option value="new">Mới tạo</option>
+     <option value="seen">Chơi gần đây</option>
+     <option value="name">Tên A–Z</option>
+     <option value="scrap">Nhiều scrap</option>
+     <option value="duel">Thắng 1v1</option>
+    </select>
+   </label>
+   <label class="check"><input id="locked" type="checkbox"> Chỉ tài khoản bị khóa</label>
+  </form>
+  <table>
+   <thead><tr><th>Người chơi</th><th>Tạo lúc</th><th>Chơi gần nhất</th><th class="number">Scrap</th><th class="number">Thắng đơn</th><th class="number">1v1 thắng–hòa–thua</th><th></th></tr></thead>
+   <tbody id="rows"></tbody>
+  </table>
+  <p id="empty" class="empty" hidden></p>
+  <div id="playersPager" class="pager"></div>
+ </section>
+ <section id="log" role="tabpanel" aria-labelledby="logTab" hidden>
+  <ol id="entries"></ol>
+  <div id="logPager" class="pager"></div>
+ </section>
+</main>
+
+<dialog id="player" aria-labelledby="playerTitle">
+ <button id="closePlayer" class="close" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l7 7 7-7 2 2-7 7 7 7-2 2-7-7-7 7-2-2 7-7-7-7z"/></svg></button>
+ <h2 id="playerTitle"></h2>
+ <p id="playerEmail"></p>
+ <dl id="facts"></dl>
+ <p id="result" role="status"></p>
+ <form id="scrapForm">
+  <h3>Scrap</h3>
+  <p>Người đang chơi nhận ở lần lưu kế tiếp và không mất tiến độ.</p>
+  <div class="row"><input id="amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="Số scrap" aria-label="Số scrap" required>
+   <button type="submit" value="1">Cộng</button><button type="submit" value="-1">Trừ</button></div>
+ </form>
+ <section>
+  <h3>Đặt lại mật khẩu</h3>
+  <p>Tạo link rồi gửi cho người chơi để họ tự đặt mật khẩu mới. Link dùng một lần và hết hạn sau 24 giờ.</p>
+  <button id="makeLink">Tạo link</button>
+  <div id="linkRow" class="row" hidden><input id="link" readonly aria-label="Link đặt lại mật khẩu"><button id="copyLink">Sao chép</button></div>
+ </section>
+ <section id="danger">
+  <h3>Khóa tài khoản</h3>
+  <p>Đăng xuất mọi thiết bị và chặn đăng nhập. Tiến độ vẫn giữ nguyên.</p>
+  <button id="toggleLock"></button>
+  <form id="deleteForm">
+   <h3>Xóa tài khoản</h3>
+   <p>Xóa tài khoản, tiến độ và thành tích 1v1. Không khôi phục được.</p>
+   <div class="row"><input id="confirmName" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nhập tên người chơi để xác nhận">
+    <button id="deletePlayer" class="danger" type="submit" disabled>Xóa vĩnh viễn</button></div>
+  </form>
+ </section>
+ <p id="protected" hidden>Đây là tài khoản quản trị nên không thể khóa hoặc xóa tại đây.</p>
+</dialog>
+<noscript>Bật JavaScript để dùng trang quản trị.</noscript>
+<script defer src="/admin/admin.js"></script>
+</body></html>

@@ -3,71 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
-const { on, once } = require('node:events');
-const { WebSocket } = require('ws');
+const { once } = require('node:events');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const { createApp } = require('../server/index.cjs');
-
-function credentials(username) {
-  return { username, password: randomBytes(24).toString('hex') };
-}
-
-function guestSave() {
-  return {
-    type: 2, paint: 3, gadget: 8, scrap: 225, wins: 1,
-    up: [[0,0,0,0], [0,0,0,0], [1,0,0,0], [0,0,0,0], [0,0,0,0]],
-    vol: .4, mute: false, quality: 1,
-    day: Math.floor(Date.now() / 86400000), daily: [1, .625, 0]
-  };
-}
-
-// Exercise the real HTTP and SQLite lifecycle without touching a developer's saves.
-async function harness(t) {
-  const parent = fs.realpathSync(os.tmpdir());
-  const dataDir = fs.mkdtempSync(path.join(parent, 'steel-raiders-test-'));
-  let app, origin;
-  async function start() {
-    app = createApp({ dataDir });
-    app.server.listen(0, '127.0.0.1');
-    await once(app.server, 'listening');
-    origin = 'http://127.0.0.1:' + app.server.address().port;
-  }
-  async function stop() {
-    if (!app?.server.listening) return;
-    const closed = once(app.server, 'close');
-    app.close();
-    await closed;
-  }
-  t.after(async () => {
-    await stop();
-    assert.equal(path.dirname(fs.realpathSync(dataDir)), parent);
-    fs.rmSync(dataDir, { recursive: true });
-  });
-  await start();
-
-  async function request(route, expected, body, cookie, overrides = {}) {
-    const headers = { origin, 'content-type': 'application/json', ...overrides };
-    if (cookie) headers.cookie = cookie;
-    const response = await fetch(origin + '/api/' + route, {
-      method: route === 'session' ? 'GET' : route === 'progress' ? 'PUT' : 'POST',
-      headers, body: JSON.stringify(body)
-    });
-    const { status } = response;
-    assert.ok([expected].flat().includes(status), route + ' returned ' + status + ', expected ' + expected);
-    assert.match(response.headers.get('cache-control'), /no-store/);
-    const data = await response.json();
-    if (status >= 400) assert.equal(typeof data.error, 'string');
-    const setCookie = response.headers.get('set-cookie');
-    return { status, data, setCookie, cookie: setCookie?.split(';')[0] };
-  }
-  const session = async cookie => (await request('session', 200, undefined, cookie)).data;
-  const connect = cookie => new WebSocket(origin.replace('http:', 'ws:') + '/play', {
-    origin, headers: cookie ? { Cookie: cookie } : {}
-  });
-  return { request, session, start, stop, dataDir, connect };
-}
+const { credentials, guestSave, harness, receive, startDuel } = require('./harness.cjs');
 
 test('guest import, upgrades and sessions survive restart and a fresh login', async t => {
   const { request, session, start, stop, dataDir } = await harness(t);
@@ -77,7 +16,7 @@ test('guest import, upgrades and sessions survive restart and a fresh login', as
   const account = await request('register', 201, { ...player, progress });
   assert.match(account.setCookie, /;\s*HttpOnly/i);
   assert.match(account.setCookie, /;\s*SameSite=(Lax|Strict)/i);
-  assert.deepEqual(account.data.user, { username: player.username });
+  assert.deepEqual(account.data.user, { username: player.username, email: null });
   assert.deepEqual(account.data.progress, progress);
   assert.ok(Number.isSafeInteger(account.data.revision));
   assert.deepEqual(await session(account.cookie), account.data);
@@ -94,7 +33,7 @@ test('guest import, upgrades and sessions survive restart and a fresh login', as
   await start();
   const restored = await session(account.cookie);
   assert.deepEqual(restored, {
-    user: account.data.user, progress, revision: data.revision, duel: { wins: 0, losses: 0, draws: 0 }
+    user: account.data.user, progress, revision: data.revision, granted: 0, duel: { wins: 0, losses: 0, draws: 0 }
   });
 
   const logout = await request('logout', 200, { username: player.username }, account.cookie);
@@ -169,6 +108,8 @@ test('cross-site, oversized and invalid saves cannot corrupt the current profile
   await request('progress', 403, save, cookie, { origin: 'https://other.invalid' });
   await request('progress', 415, save, cookie, { 'content-type': 'text/plain' });
   await request('progress', 413, { ...save, padding: 'x'.repeat(8192) }, cookie);
+  await request('progress', 400, { ...save, revision: '0' }, cookie);
+  await request('progress', 400, { ...save, granted: 'all' }, cookie);
   for (const bad of [
     { scrap: -1 }, { type: 42 }, { up: [[0,0,0,0]] }, { daily: [0,0] },
     { paint: -1 }, { paint: 12 }, { paint: '6' }, { paint: 6.5 }
@@ -185,27 +126,10 @@ test('login request limits apply before password hashing and leave guest play av
   assert.deepEqual(await session(), { user: null });
 });
 
-async function receive(ws, type) {
-  for await (const [raw] of on(ws, 'message', { signal: AbortSignal.timeout(3000) })) {
-    const packet = JSON.parse(raw);
-    assert.notEqual(packet.type, 'error', packet.message);
-    if (packet.type === type) return packet;
-  }
-}
-
-// Complete a private match over the real /play transport. The second player forfeits.
+// Complete a private match. The second player forfeits.
 async function duel(connect, hostCookie, peerCookie) {
-  const host = connect(hostCookie), peer = connect(peerCookie);
+  const { host, peer } = await startDuel(connect, hostCookie, peerCookie);
   try {
-    await Promise.all([once(host, 'open'), once(peer, 'open')]);
-    const waiting = receive(host, 'waiting');
-    host.send(JSON.stringify({ type: 'create', username: 'Bravo', player: 2, wins: 999 }));
-    const { code } = await waiting;
-    const starts = Promise.all([receive(host, 'start'), receive(peer, 'start')]);
-    peer.send(JSON.stringify({ type: 'join', code, username: 'Alpha', player: 1, winner: 1 }));
-    const [left, right] = await starts;
-    assert.equal(left.slot, 0);
-    assert.equal(right.slot, 1);
     const ended = receive(host, 'end');
     const closed = Promise.all([once(host, 'close'), once(peer, 'close')]);
     peer.close();
@@ -253,4 +177,125 @@ test('self-play across devices is unscored and a guest can play a signed-in oppo
     ...a.data, duel: { wins: 0, losses: 1, draws: 0 }
   });
   assert.deepEqual(await session(), { user: null });
+});
+
+const address = 'pilot@example.test';
+
+// Registers a player and saves a recovery email for the account.
+async function recoverable(request, username, email = address) {
+  const player = credentials(username);
+  const { cookie, data } = await request('register', 201, player);
+  await request('email', 200, { ...player, email }, cookie);
+  return { ...player, cookie, data };
+}
+
+function tokensIn(message) {
+  const tokens = [...message.text.matchAll(/^(\w+): https:\/\/game\.example\/#reset=([\w-]{43})$/gm)];
+  assert.ok(tokens.length, 'expected a reset link');
+  for (const [, , token] of tokens) assert.ok(message.html.includes(token));
+  return Object.fromEntries(tokens.map(([, username, token]) => [username, token]));
+}
+
+test('the recovery email is optional, needs the password, and can be changed or removed', async t => {
+  const { request, session, mail } = await harness(t);
+  const player = credentials('Mover');
+  const { cookie } = await request('register', 201, player);
+  const change = { ...player, email: ' Pilot@Example.test ' };
+  await request('email', 401, change);
+  await request('email', 400, { ...change, email: 'nope' }, cookie);
+  await request('email', 403, { ...change, password: 'wrong-password' }, cookie);
+  await request('email', 409, { ...change, username: 'Other' }, cookie);
+  assert.equal((await session(cookie)).user.email, null);
+  const saved = await request('email', 200, change, cookie);
+  assert.deepEqual(saved.data.user, { username: 'Mover', email: address });
+  assert.deepEqual((await session(cookie)).user, saved.data.user);
+  await request('login', 400, { username: address, password: player.password });
+  await request('email', 200, { ...change, email: '' }, cookie);
+  assert.equal((await session(cookie)).user.email, null);
+  await request('forgot', 200, { email: address });
+  assert.equal(mail.length, 0);
+});
+
+test('a reset link replaces the password once and signs out every device', async t => {
+  const { request, session, mail, stop, dataDir } = await harness(t);
+  const player = await recoverable(request, 'Forgetful');
+  const known = await request('forgot', 200, { email: 'PILOT@example.test ' });
+  const unknown = await request('forgot', 200, { email: 'nobody@example.test' });
+  assert.deepEqual(known.data, unknown.data);
+  assert.deepEqual(mail.map(message => message.to), [address]);
+  const { Forgetful: token } = tokensIn(mail[0]);
+  const password = randomBytes(24).toString('hex');
+  await request('reset', 400, { token, password: 'short' });
+  await request('reset', 400, { token: token.replace(/^./, c => c === 'A' ? 'B' : 'A'), password });
+  const results = await Promise.all([1, 2].map(() => request('reset', [200, 400], { token, password })));
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 400]);
+  const reset = results.find(result => result.status === 200);
+  assert.deepEqual(reset.data.user, { username: 'Forgetful', email: address });
+  assert.deepEqual(reset.data.progress, player.data.progress);
+  assert.deepEqual(await session(player.cookie), { user: null });
+  assert.deepEqual(await session(reset.cookie), reset.data);
+  await request('login', 401, { username: 'Forgetful', password: player.password });
+  await request('login', 200, { username: 'Forgetful', password });
+  await stop();
+  assert.ok(!fs.readFileSync(path.join(dataDir, 'players.sqlite')).includes(token));
+});
+
+test('one email recovers each of its accounts separately', async t => {
+  const { request, session, mail } = await harness(t);
+  const main = await recoverable(request, 'Main');
+  const spare = await recoverable(request, 'Spare');
+  await request('forgot', 200, { email: address });
+  const tokens = tokensIn(mail[0]);
+  assert.deepEqual(Object.keys(tokens).sort(), ['Main', 'Spare']);
+  const reset = await request('reset', 200, { token: tokens.Spare, password: 'another-password' });
+  assert.equal(reset.data.user.username, 'Spare');
+  assert.deepEqual(await session(spare.cookie), { user: null });
+  assert.equal((await session(main.cookie)).user.username, 'Main');
+  await request('reset', 200, { token: tokens.Main, password: 'another-password' });
+});
+
+test('links expire, and changing the email cancels links sent to the old one', async t => {
+  const { request, mail, database } = await harness(t);
+  const player = await recoverable(request, 'Late');
+  const password = 'another-password';
+  await request('forgot', 200, { email: address });
+  await request('email', 200, { ...player, email: 'new@example.test' }, player.cookie);
+  await request('reset', 400, { token: tokensIn(mail[0]).Late, password });
+  await request('forgot', 200, { email: address });
+  assert.equal(mail.length, 1);
+  await request('forgot', 200, { email: 'new@example.test' });
+  assert.equal(mail[1].to, 'new@example.test');
+  database('UPDATE reset_links SET expires = 1');
+  await request('reset', 400, { token: tokensIn(mail[1]).Late, password });
+});
+
+test('one address cannot be flooded with reset emails', async t => {
+  const { request, mail } = await harness(t);
+  await recoverable(request, 'Target');
+  for (let i = 0; i < 5; i++) await request('forgot', 200, { email: address });
+  await request('forgot', 429, { email: address });
+  assert.equal(mail.length, 5);
+});
+
+test('without a mail provider the email is saved and recovery points to the administrator', async t => {
+  const { request, session } = await harness(t, { sendMail: null });
+  const { cookie } = await recoverable(request, 'Offline');
+  assert.equal((await session(cookie)).user.email, address);
+  const { data } = await request('forgot', 503, { email: address });
+  assert.match(data.error, /administrator/);
+});
+
+test('accounts from the previous release keep their password, save and session', async t => {
+  const { request, session, start, stop, database } = await harness(t);
+  const player = credentials('Veteran');
+  const { cookie, data } = await request('register', 201, { ...player, progress: guestSave() });
+  await stop();
+  // Back to the tables of the release without recovery emails and administration.
+  database('DROP TABLE reset_links; DROP TABLE admin_log; DROP INDEX players_by_email;' +
+    ['email', 'created', 'last_seen', 'locked', 'granted'].map(name => `ALTER TABLE players DROP COLUMN ${name};`).join(''));
+  await start();
+  assert.deepEqual(await session(cookie), data);
+  await request('login', 200, player);
+  await request('email', 200, { ...player, email: address }, cookie);
+  assert.equal((await session(cookie)).user.email, address);
 });

@@ -58,7 +58,7 @@ const DuelClient = {
   const p=game.player,k=ctrl.keys;
   const throttle=clamp(+!!k.KeyW-+!!k.KeyS-ctrl.stick.y,-1,1);
   const steer=clamp(+!!k.KeyA-+!!k.KeyD-ctrl.stick.x,-1,1);
-  const paused=!!UI.page||document.hidden;
+  const paused=!!UI.page||document.hidden||upright.matches;
   p.input.throttle=paused?0:throttle;
   const msg={type:'input',throttle:p.input.throttle,steer:paused?0:steer,
    brake:paused||!!k.Space,boost:!!(k.ShiftLeft||k.ShiftRight),

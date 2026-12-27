@@ -230,8 +230,12 @@ function attachArena(httpServer, accounts) {
     matches.clear();
     sockets.close();
   }
+  // Used when an administrator locks or removes an account. A duel opponent wins.
+  function kick(playerId, message) {
+    for (const p of peers) if (p.playerId === playerId) fail(p, message);
+  }
   return {
-    close,
+    close, kick,
     stats: () => ({ online: peers.size, queued: queue.size, rooms: rooms.size, matches: matches.size })
   };
 }
